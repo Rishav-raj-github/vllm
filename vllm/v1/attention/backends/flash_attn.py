@@ -1069,18 +1069,20 @@ def use_cascade_attention(
     attention can improve performance.
     """
     # Too short common prefix. Probably not worth using cascade attention.
-    # We use an arbitrary threshold of 256 tokens. TODO: Tune this threshold.
+    # We use an arbitrary threshold of 256 tokens (128 for FA3).
     # NOTE(woosuk): This is the common case. We should return False as soon as
     # possible to avoid any unnecessary computation.
-    if common_prefix_len < 256:
+    prefix_threshold = 128 if get_flash_attn_version() >= 3 else 256
+    if common_prefix_len < prefix_threshold:
         return False
     # Cascade attention is currently not supported with these variants.
     if use_alibi or use_sliding_window or use_local_attention:
         return False
     # Too few queries. Probably not worth using cascade attention.
-    # We use an arbitrary threshold of 8 queries. TODO: Tune this threshold.
+    # We use an arbitrary threshold of 8 queries (4 for FA3).
     num_reqs = len(query_lens)
-    if num_reqs < 8:
+    query_threshold = 4 if get_flash_attn_version() >= 3 else 8
+    if num_reqs < query_threshold:
         return False
     # disable cascade attention for DCP
     if dcp_world_size > 1:
